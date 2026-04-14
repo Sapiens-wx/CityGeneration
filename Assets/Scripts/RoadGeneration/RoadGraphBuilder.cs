@@ -1,0 +1,168 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+public static class RoadGraphBuilder
+{
+    // =========================
+    // 主函数
+    // =========================
+
+    public static RoadGraph CreateRoadGraph(Bounds bounds, List<Vector2[]> roads, float gridSize)
+    {
+        RoadGraph graph = new RoadGraph();
+
+        foreach (var road in roads)
+        {
+            ProcessRoad(graph, bounds, road, gridSize);
+        }
+
+        return graph;
+    }
+
+    public static void DrawGizmos(RoadGraph graph, float y = 0f)
+    {
+        if (graph == null || graph.nodes == null) return;
+
+        // 用来避免重复画边
+        var drawnEdges = new HashSet<(RoadNode, RoadNode)>();
+
+        foreach (var kv in graph.nodes)
+        {
+            RoadNode node = kv.Value;
+            Vector3 a = ToVec3(node.worldPos, y);
+
+            foreach (var neighbor in node.neighbors)
+            {
+                // 保证一条边只画一次
+                var edge = MakeOrderedEdge(node, neighbor);
+                if (drawnEdges.Contains(edge)) continue;
+
+                drawnEdges.Add(edge);
+
+                Vector3 b = ToVec3(neighbor.worldPos, y);
+                Gizmos.DrawLine(a, b);
+            }
+        }
+    }
+
+    // =========================
+    // 子流程
+    // =========================
+
+    static void ProcessRoad(RoadGraph graph, Bounds bounds, Vector2[] road, float gridSize)
+    {
+        RoadNode prevRoadNode = null;
+
+        for (int i = 0; i < road.Length; i++)
+        {
+            Vector2 p = road[i];
+
+            RoadGridKey key = WorldToGrid(bounds, p, gridSize);
+            RoadNode node = GetOrCreateRoadNode(graph, key, p);
+
+            node.AddSample(p);
+
+            if (prevRoadNode != null && prevRoadNode != node)
+            {
+                Connect(prevRoadNode, node);
+            }
+
+            prevRoadNode = node;
+        }
+    }
+
+    static RoadGridKey WorldToGrid(Bounds bounds, Vector2 p, float gridSize)
+    {
+        float minX = bounds.min.x;
+        float minZ = bounds.min.z;
+
+        int gx = Mathf.FloorToInt((p.x - minX) / gridSize);
+        int gy = Mathf.FloorToInt((p.y - minZ) / gridSize);
+
+        return new RoadGridKey(gx, gy);
+    }
+
+    static RoadNode GetOrCreateRoadNode(RoadGraph graph, RoadGridKey key, Vector2 pos)
+    {
+        if (!graph.nodes.TryGetValue(key, out RoadNode node))
+        {
+            node = new RoadNode(key, pos);
+            graph.nodes[key] = node;
+        }
+
+        return node;
+    }
+
+    static void Connect(RoadNode a, RoadNode b)
+    {
+        a.neighbors.Add(b);
+        b.neighbors.Add(a);
+    }
+    static Vector3 ToVec3(Vector2 v, float y)
+    {
+        return new Vector3(v.x, y, v.y);
+    }
+
+    // 保证 (a,b) 和 (b,a) 被认为是同一条边
+    static (RoadNode, RoadNode) MakeOrderedEdge(RoadNode a, RoadNode b)
+    {
+        // 用 hashcode 做一个简单排序（足够用了）
+        return a.GetHashCode() < b.GetHashCode() ? (a, b) : (b, a);
+    }
+}
+
+public class RoadNode
+{
+    public Vector2 worldPos;
+    public RoadGridKey key;
+    public HashSet<RoadNode> neighbors = new HashSet<RoadNode>();
+
+    private int count = 0;
+
+    public RoadNode(RoadGridKey key, Vector2 initialPos)
+    {
+        this.key = key;
+        this.worldPos = initialPos;
+        this.count = 1;
+    }
+
+    public void AddSample(Vector2 p)
+    {
+        count++;
+        // 增量平均
+        worldPos += (p - worldPos) / count;
+    }
+}
+
+public class RoadGraph
+{
+    public Dictionary<RoadGridKey, RoadNode> nodes = new Dictionary<RoadGridKey, RoadNode>();
+}
+
+public struct RoadGridKey : IEquatable<RoadGridKey>
+{
+    public int x;
+    public int y;
+
+    public RoadGridKey(int x, int y)
+    {
+        this.x = x;
+        this.y = y;
+    }
+
+    public bool Equals(RoadGridKey other)
+    {
+        return x == other.x && y == other.y;
+    }
+
+    public override bool Equals(object obj)
+    {
+        return obj is RoadGridKey other && Equals(other);
+    }
+
+    public override int GetHashCode()
+    {
+        return HashCode.Combine(x, y);
+    }
+}

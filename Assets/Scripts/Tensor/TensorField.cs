@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 public class TensorField:Singleton<TensorField>
@@ -32,6 +33,20 @@ public class TensorField:Singleton<TensorField>
             return DefaultDir();
 
         return (weightedSum / totalWeight).normalized;
+    }
+    public Vector2[] GetRoadWalkPoints()
+    {
+        int pointCount=0;
+        foreach(TensorSource ts in tensorSources)
+            pointCount+=ts.roadWalkPointCount;
+        Vector2[] res=new Vector2[pointCount];
+        int i=0;
+        foreach(TensorSource ts in tensorSources)
+        {
+            Array.Copy(ts.GetRoadWalkPoints(ts.roadWalkPointCount), 0, res, i, ts.roadWalkPointCount);
+            i+=ts.roadWalkPointCount;
+        }
+        return res;
     }
     Vector2 Rad2Dir(float rad) {
         return new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));

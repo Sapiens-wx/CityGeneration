@@ -1,10 +1,10 @@
 using UnityEngine;
 
-public class TensorFieldVisualizer : MonoBehaviour
+public class TensorFieldVisualizer : Singleton<TensorFieldVisualizer>
 {
     public float spacing = 1f;
     public Bounds bounds = new Bounds(Vector3.zero, Vector3.one * 10f);
-    [SerializeField] bool alwaysDraw;
+    public bool alwaysDraw;
 
     void OnDrawGizmosSelected()
     {

@@ -2,12 +2,61 @@ using UnityEngine;
 
 public class TSRect : TensorSource
 {
+    [SerializeField] float roadWalkPointDistributeRatio=.6f;
     [SerializeField] Vector2 size = new Vector2(5f, 5f);
 
     public override Vector2 Sample(Vector2 worldPos, out float weight)
     {
         weight = ComputeWeight(worldPos);
         return GetDirection();
+    }
+
+    public override Vector2[] GetRoadWalkPoints(int count) {
+        if (count <= 0) return new Vector2[0];
+
+        Vector2 center = new Vector2(transform.position.x, transform.position.z);
+        Vector2 half = size * 0.49f;
+
+        float angleRad = transform.eulerAngles.y * Mathf.Deg2Rad;
+
+        Vector2 localStart = new Vector2(-half.x, -half.y);
+        Vector2 localCorner = new Vector2(half.x, -half.y);
+        Vector2 localEnd = new Vector2(half.x, half.y);
+
+        Vector2 start = ToWorld(localStart, center, angleRad);
+        Vector2 corner = ToWorld(localCorner, center, angleRad);
+        Vector2 end = ToWorld(localEnd, center, angleRad);
+
+        float lenA = Vector2.Distance(start, corner);
+        float lenB = Vector2.Distance(corner, end);
+
+        float weightedA = lenA;
+        float weightedB = lenB * roadWalkPointDistributeRatio;
+        float totalWeighted = weightedA + weightedB;
+
+        if (count == 1) return new Vector2[] { start };
+
+        Vector2[] result = new Vector2[count];
+        for (int i = 0; i < count; i++)
+        {
+            float t = (float)i / (count - 1);
+            float dist = t * totalWeighted;
+
+            result[i] = dist <= weightedA
+                ? Vector2.Lerp(start, corner, dist / weightedA)
+                : Vector2.Lerp(corner, end, (dist - weightedA) / weightedB);
+        }
+        return result;
+    }
+
+    private Vector2 ToWorld(Vector2 local, Vector2 center, float angleRad)
+    {
+        float cos = Mathf.Cos(angleRad);
+        float sin = Mathf.Sin(angleRad);
+        return new Vector2(
+            local.x * cos - local.y * sin,
+            local.x * sin + local.y * cos
+        ) + center;
     }
 
     Vector2 GetDirection()
@@ -47,8 +96,7 @@ public class TSRect : TensorSource
     float Falloff(float dist, float maxDist)
     {
         if (maxDist <= 0f) return 0f;
-        float t = Mathf.Clamp01(dist / maxDist);
-        return 1f - t;
+        return dist>maxDist?0f:1f;
     }
 
     Vector2 Rotate(Vector2 v, float angleDeg)
@@ -62,7 +110,7 @@ public class TSRect : TensorSource
         );
     }
 
-    void OnDrawGizmosSelected()
+    protected override void OnDrawGizmos_m()
     {
         Gizmos.color = Color.green;
         DrawOBB(transform.position, size, transform.eulerAngles.y);

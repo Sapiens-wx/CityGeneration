@@ -10,8 +10,46 @@ public class TSSphere : TensorSource
         Vector2 dir=worldPos-center;
         float dist=dir.magnitude;
         dir/=dist;
-        weight=Falloff(dist, radius);
+        weight=Falloff(dist, radius)*this.weight;
         return dir;
+    }
+
+    public override Vector2[] GetRoadWalkPoints(int count)
+    {
+        if (count <= 0) return new Vector2[0];
+
+        Vector2 center = new Vector2(transform.position.x, transform.position.z);
+        float angleOffset = transform.eulerAngles.z * Mathf.Deg2Rad;
+
+        // only one point → place on circumference
+        if (count == 1)
+            return new Vector2[] { PointOnCircle(center, radius, angleOffset) };
+
+        Vector2[] result = new Vector2[count];
+
+        int circleCount = count - 1;
+        float step = 2f * Mathf.PI / circleCount;
+
+        // n-1 points on circumference
+        float scaledRadius=.95f*radius;
+        for (int i = 0; i < circleCount; i++)
+        {
+            float angle = angleOffset + i * step;
+            result[i] = PointOnCircle(center, scaledRadius, angle);
+        }
+
+        // last point at half radius
+        result[count - 1] = PointOnCircle(center, radius * 0.5f, angleOffset);
+
+        return result;
+    }
+
+    private Vector2 PointOnCircle(Vector2 center, float r, float angle)
+    {
+        return new Vector2(
+            center.x + r * Mathf.Cos(angle),
+            center.y + r * Mathf.Sin(angle)
+        );
     }
 
     float Falloff(float dist, float maxDist)
@@ -21,7 +59,7 @@ public class TSSphere : TensorSource
         return 1f - t;
     }
 
-    void OnDrawGizmosSelected()
+    protected override void OnDrawGizmos_m()
     {
         Gizmos.color = Color.green;
         DrawCircleXZ(transform.position, radius);
