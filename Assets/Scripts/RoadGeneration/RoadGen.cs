@@ -12,6 +12,7 @@ public class RoadGen : Singleton<RoadGen>
     [Header("Simplify Road")]
     public float roadMinDist;
     public float roadMinAngle;
+    public float roadConnectMinDist; // used for connect road nodes of the graph
     [Header("Build Graph")]
     public float graphGridSize;
     int maxIterations = 10000;    // 防止无限循环
@@ -20,6 +21,15 @@ public class RoadGen : Singleton<RoadGen>
     void OnDrawGizmosSelected() {
         Gizmos.color=Color.green;
         Gizmos.DrawWireCube(bounds.center, bounds.size);
+    }
+    public RoadGraph GenerateRoadsMain()
+    {
+        List<Vector2[]> roads = RoadGen.Inst.RoadLevel2Raw();
+        SimplifyRoad(roads, roadMinDist, roadMinAngle);
+        IntersectionSolver.EnsureIntersect(roads);
+        RoadGraph graph=RoadGraphBuilder.CreateRoadGraph(bounds, roads, graphGridSize);
+        RoadGraphBuilder.ResolveFragmentation(graph, roadConnectMinDist);
+        return graph;
     }
     public List<Vector2[]> RoadLevel1Raw() {
         Vector2[] points=GlobalUtils.GenerateRandomEdgePoints(bounds, level1RoadCount);
@@ -310,7 +320,7 @@ public class RoadGen : Singleton<RoadGen>
         List<Vector2> second = new List<Vector2>();
 
         for (int i = 0; i <= start; i++) first.Add(pts[i]);
-        for (int i = end + 1; i < pts.Length; i++) second.Add(pts[i]);
+        for (int i = end; i < pts.Length; i++) second.Add(pts[i]);
 
         return (first.ToArray(), second.ToArray());
     }

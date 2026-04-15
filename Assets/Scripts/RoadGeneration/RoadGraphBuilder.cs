@@ -46,6 +46,92 @@ public static class RoadGraphBuilder
         }
     }
 
+    public static void ResolveFragmentation(RoadGraph graph, float distThreshold)
+    {
+        if (graph == null || graph.nodes == null) return;
+
+        float distSqr = distThreshold * distThreshold;
+
+        // Step 1：收集 endpoints
+        List<RoadNode> endpoints = new List<RoadNode>();
+
+        foreach (var kv in graph.nodes)
+        {
+            RoadNode node = kv.Value;
+            if (node.neighbors.Count == 1)
+            {
+                endpoints.Add(node);
+            }
+        }
+
+        int n = endpoints.Count;
+
+        // Step 2：为每个 endpoint 找“最佳连接目标”
+        Dictionary<RoadNode, RoadNode> bestMatch = new Dictionary<RoadNode, RoadNode>();
+
+        for (int i = 0; i < n; i++)
+        {
+            RoadNode a = endpoints[i];
+
+            RoadNode best = null;
+            float bestDist = float.MaxValue;
+
+            // 当前已有方向（唯一邻居）
+            RoadNode aNeighbor = GetOnlyNeighbor(a);
+            Vector2 aDir = a.worldPos - aNeighbor.worldPos;
+
+            for (int j = 0; j < n; j++)
+            {
+                if (i == j) continue;
+
+                RoadNode b = endpoints[j];
+                RoadNode bNeighbor=GetOnlyNeighbor(b);
+                Vector2 bDir=b.worldPos-bNeighbor.worldPos;
+
+                // 已连接跳过
+                if (a.neighbors.Contains(b)) continue;
+
+                Vector2 diff = b.worldPos - a.worldPos;
+                float d = diff.sqrMagnitude;
+
+                if (d > distSqr) continue;
+
+                // 方向约束（关键优化）
+                Vector2 newDir = diff;
+                float dot = Vector2.Dot(aDir, newDir);
+                if (dot <= 0f) continue;
+                dot=Vector2.Dot(aDir, bDir);
+                if(dot>0f) continue;
+
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    best = b;
+                }
+            }
+
+            if (best != null)
+            {
+                bestMatch[a] = best;
+            }
+        }
+
+        // Step 3：执行连接（避免重复）
+        HashSet<(RoadNode, RoadNode)> connected = new HashSet<(RoadNode, RoadNode)>();
+
+        foreach (var kv in bestMatch)
+        {
+            RoadNode a = kv.Key;
+            RoadNode b = kv.Value;
+
+            var edge = MakeOrderedEdge(a, b);
+            if (connected.Contains(edge)) continue;
+
+            connected.Add(edge);
+            Connect(a, b);
+        }
+    }
+
     // =========================
     // 子流程
     // =========================
@@ -109,6 +195,12 @@ public static class RoadGraphBuilder
     {
         // 用 hashcode 做一个简单排序（足够用了）
         return a.GetHashCode() < b.GetHashCode() ? (a, b) : (b, a);
+    }
+    static RoadNode GetOnlyNeighbor(RoadNode node)
+    {
+        foreach (var n in node.neighbors)
+            return n;
+        return null;
     }
 }
 

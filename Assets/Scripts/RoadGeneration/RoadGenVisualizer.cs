@@ -17,6 +17,7 @@ public class RoadGenVisualizer : Singleton<RoadGenVisualizer>
         RoadGen.Inst.SimplifyRoad(roads, RoadGen.Inst.roadMinDist, RoadGen.Inst.roadMinAngle);
         IntersectionSolver.EnsureIntersect(roads);
         graph=RoadGraphBuilder.CreateRoadGraph(RoadGen.Inst.bounds, roads, RoadGen.Inst.graphGridSize);
+        RoadGraphBuilder.ResolveFragmentation(graph, RoadGen.Inst.roadConnectMinDist);
         // convert vector2 to vector3
         roadsV3=new List<Vector3[]>(roads.Count);
         foreach(Vector2[] arr in roads) {
@@ -25,7 +26,6 @@ public class RoadGenVisualizer : Singleton<RoadGenVisualizer>
                 arrV3[i]=GlobalUtils.FromXZ(arr[i]);
             roadsV3.Add(arrV3);
         }
-        Debug.Log(graph.nodes.Count);
     }
     
     private void OnDrawGizmosSelected()
