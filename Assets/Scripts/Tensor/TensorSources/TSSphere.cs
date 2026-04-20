@@ -14,6 +14,15 @@ public class TSSphere : TensorSource
         return dir;
     }
 
+    public override float SampleHeight(Vector2 worldPos, out float weight)
+    {
+        Vector2 center=GlobalUtils.ToXZ(transform.position);
+        Vector2 dir=worldPos-center;
+        float dist=dir.magnitude;
+        weight=Falloff(dist, radius)*this.weight;
+        return Random.Range(buildingHeightMin, buildingHeightMax);
+    }
+
     public override Vector2[] GetRoadWalkPoints(int count)
     {
         if (count <= 0) return new Vector2[0];

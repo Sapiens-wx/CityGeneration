@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Unity.VisualScripting;
 using UnityEngine;
 
 public class RoadBlock
@@ -46,13 +47,16 @@ public static class BlockBuilder
         var nodeInfos = BuildNodeInfos(graph);
 
         // 2. 构建 half-edge
-        var halfEdges = BuildHalfEdges(graph);
+        var halfEdges = BuildHalfEdges(graph, nodeInfos);
 
         // 3. 建立 next 指针
         BuildNextPointers(halfEdges, nodeInfos);
 
         // 4. 遍历 face
-        return ExtractFaces(halfEdges);
+        List<RoadBlock> blocks = ExtractFaces(halfEdges);
+
+        RepairBlocks(blocks);
+        return blocks;
     }
 
     // =========================
@@ -61,13 +65,70 @@ public static class BlockBuilder
 
     static Dictionary<RoadNode, NodeInfo> BuildNodeInfos(RoadGraph graph)
     {
+        // ----------------------------
+        // Step 1: copy initial graph degree info
+        // ----------------------------
+        var degree = new Dictionary<RoadNode, int>();
+        foreach (var kv in graph.nodes)
+        {
+            degree[kv.Value] = kv.Value.neighbors.Count;
+        }
+
+        // ----------------------------
+        // Step 2: iteratively remove leaf nodes
+        // ----------------------------
+        var removed = new HashSet<RoadNode>();
+        var queue = new Queue<RoadNode>();
+
+        foreach (var kv in degree)
+        {
+            if (kv.Value <= 1)
+                queue.Enqueue(kv.Key);
+        }
+
+        while (queue.Count > 0)
+        {
+            var node = queue.Dequeue();
+
+            if (removed.Contains(node))
+                continue;
+
+            removed.Add(node);
+
+            // decrease neighbor degree
+            foreach (var nb in node.neighbors)
+            {
+                if (removed.Contains(nb))
+                    continue;
+
+                degree[nb]--;
+
+                if (degree[nb] == 1)
+                {
+                    queue.Enqueue(nb);
+                }
+            }
+        }
+
+        // ----------------------------
+        // Step 3: build NodeInfo only for remaining nodes
+        // ----------------------------
         var dict = new Dictionary<RoadNode, NodeInfo>();
 
         foreach (var kv in graph.nodes)
         {
             var node = kv.Value;
 
-            var neighbors = new List<RoadNode>(node.neighbors);
+            if (removed.Contains(node))
+                continue;
+
+            var neighbors = new List<RoadNode>();
+
+            foreach (var nb in node.neighbors)
+            {
+                if (!removed.Contains(nb))
+                    neighbors.Add(nb);
+            }
 
             neighbors.Sort((a, b) =>
             {
@@ -96,7 +157,8 @@ public static class BlockBuilder
     // Step 2: HalfEdges
     // =========================
 
-    static List<HalfEdge> BuildHalfEdges(RoadGraph graph)
+    // nodeInfos is used to see if the roadnode should be ignored
+    static List<HalfEdge> BuildHalfEdges(RoadGraph graph, Dictionary<RoadNode, NodeInfo> nodeInfos)
     {
         var list = new List<HalfEdge>();
         var map = new Dictionary<(RoadNode, RoadNode), HalfEdge>();
@@ -104,10 +166,12 @@ public static class BlockBuilder
         foreach (var kv in graph.nodes)
         {
             var node = kv.Value;
+            if(!nodeInfos.ContainsKey(node)) continue;
 
             foreach (var nb in node.neighbors)
             {
                 var key = (node, nb);
+                if(!nodeInfos.ContainsKey(nb)) continue;
                 if (map.ContainsKey(key)) continue;
 
                 var e1 = new HalfEdge { from = node, to = nb };
@@ -219,5 +283,100 @@ public static class BlockBuilder
         }
 
         return result;
+    }
+
+    public static void RepairBlocks(List<RoadBlock> blocks)
+    {
+        for(int i = blocks.Count - 1; i >= 0; --i) {
+            RoadBlock block=blocks[i];
+            if (block.vertices == null || block.vertices.Length < 3)
+                continue;
+
+            if (IsSelfIntersecting(block.vertices)||PolygonArea(block.vertices)>BuildingGen.Inst.errorAreaThreshold) {
+                blocks[i]=blocks[^1];
+                blocks.RemoveAt(blocks.Count-1);
+            }
+            MakeBlockCCW(blocks[i]);
+        }
+    }
+    static bool MakeBlockCCW(RoadBlock blk)
+    {
+        var v = blk.vertices;
+        if (v == null || v.Length < 3)
+            return false;
+
+        // Step 1: 计算 signed area（鞋带公式）
+        float area = 0f;
+        int n = v.Length;
+
+        for (int i = 0; i < n; i++)
+        {
+            Vector2 p1 = v[i];
+            Vector2 p2 = v[(i + 1) % n];
+            area += (p1.x * p2.y - p2.x * p1.y);
+        }
+
+        // Step 2: area < 0 => CW，需要反转
+        if (area < 0f)
+        {
+            Array.Reverse(v);
+            blk.vertices = v;
+            return true;
+        }
+        return false;
+    }
+    static float PolygonArea(Vector2[] pts)
+    {
+        float area = 0f;
+        int n = pts.Length;
+
+        for (int i = 0; i < n; i++)
+        {
+            Vector2 p1 = pts[i];
+            Vector2 p2 = pts[(i + 1) % n];
+
+            area += p1.x * p2.y - p2.x * p1.y;
+        }
+
+        return Mathf.Abs(area) * 0.5f;
+    }
+    static bool IsSelfIntersecting(Vector2[] poly)
+    {
+        int n = poly.Length;
+
+        for (int i = 0; i < n; i++)
+        {
+            Vector2 a1 = poly[i];
+            Vector2 a2 = poly[(i + 1) % n];
+
+            for (int j = i + 1; j < n; j++)
+            {
+                // 跳过相邻边
+                if (Mathf.Abs(i - j) <= 1) continue;
+                if (i == 0 && j == n - 1) continue;
+
+                Vector2 b1 = poly[j];
+                Vector2 b2 = poly[(j + 1) % n];
+
+                if (SegmentsIntersect(a1, a2, b1, b2))
+                    return true;
+            }
+        }
+
+        return false;
+    }
+    static bool SegmentsIntersect(Vector2 p1, Vector2 p2, Vector2 q1, Vector2 q2)
+    {
+        float o1 = Cross(p2 - p1, q1 - p1);
+        float o2 = Cross(p2 - p1, q2 - p1);
+        float o3 = Cross(q2 - q1, p1 - q1);
+        float o4 = Cross(q2 - q1, p2 - q1);
+
+        return (o1 * o2 < 0) && (o3 * o4 < 0);
+    }
+
+    static float Cross(Vector2 a, Vector2 b)
+    {
+        return a.x * b.y - a.y * b.x;
     }
 }

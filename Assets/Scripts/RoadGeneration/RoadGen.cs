@@ -15,6 +15,8 @@ public class RoadGen : Singleton<RoadGen>
     public float roadConnectMinDist; // used for connect road nodes of the graph
     [Header("Build Graph")]
     public float graphGridSize;
+    [Header("Build Road")]
+    public float roadWidth;
     int maxIterations = 10000;    // 防止无限循环
     float maxTotalDistance = 1000f; // 最大总距离
 

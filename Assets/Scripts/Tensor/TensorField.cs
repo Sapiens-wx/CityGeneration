@@ -34,6 +34,32 @@ public class TensorField:Singleton<TensorField>
 
         return (weightedSum / totalWeight).normalized;
     }
+    public float SampleHeight(Vector2 worldPos)
+    {
+        if (tensorSources == null || tensorSources.Length == 0)
+            return 0;
+
+        float weightedSum = 0f;
+        float totalWeight = 0f;
+
+        for (int i = 0; i < tensorSources.Length; i++)
+        {
+            if (tensorSources[i] == null) continue;
+
+            float w;
+            float val = tensorSources[i].SampleHeight(worldPos, out w);
+
+            if (w <= 0f) continue;
+
+            weightedSum += val * w;
+            totalWeight += w;
+        }
+        
+        if (totalWeight <= 1e-6f)
+            return 0;
+
+        return weightedSum / totalWeight;
+    }
     public Vector2[] GetRoadWalkPoints()
     {
         int pointCount=0;

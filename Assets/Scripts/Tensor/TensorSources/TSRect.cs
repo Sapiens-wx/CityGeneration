@@ -10,6 +10,11 @@ public class TSRect : TensorSource
         weight = ComputeWeight(worldPos);
         return GetDirection();
     }
+    public override float SampleHeight(Vector2 worldPos, out float weight)
+    {
+        weight = ComputeWeight(worldPos);
+        return Random.Range(buildingHeightMin, buildingHeightMax);
+    }
 
     public override Vector2[] GetRoadWalkPoints(int count) {
         if (count <= 0) return new Vector2[0];

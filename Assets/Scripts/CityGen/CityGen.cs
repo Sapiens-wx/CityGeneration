@@ -1,0 +1,112 @@
+using System.Collections.Generic;
+using System.Text;
+using Unity.VisualScripting;
+using UnityEngine;
+
+public class CityGen : Singleton<CityGen>
+{
+    // default value
+    public float buildingHeightMin, buildingHeightMax;
+    public float roadMargin;
+    public Material buildingMat, roadMat;
+    public Color[] buildingColors;
+    // prefabs
+    [Header("Prefabs")]
+    public Intersection intersectionPrefab;
+    [ContextMenu("GenerateCity")]
+    public void GenerateCity()
+    {
+        GameObject oldP=GameObject.Find("buildings");
+        if (oldP)
+            DestroyImmediate(oldP);
+        // ===Road===
+        RoadGraph graph = RoadGen.Inst.GenerateRoadsMain();
+        // ===Building===
+        // real blocks
+        List<RoadBlock> blocks=BlockBuilder.GetBlocks(graph);
+        // subdivided blocks (each block represents a building)
+        blocks = BlockUtils.SubdivideBlocks(blocks, BuildingGen.Inst.blockMinSize);
+        BlockUtils.Shrink(blocks, RoadGen.Inst.roadWidth*roadMargin);
+        BlockBuilder.RepairBlocks(blocks);
+        BuildingGen.Inst.SetBlocks(blocks);
+
+        Transform buildingParent=new GameObject("buildings").transform;
+        // road
+        RoadMeshGen.BuildLineRenderers(graph, RoadGen.Inst.roadWidth, buildingParent, roadMat);
+
+        // ===Buildings===
+        Mesh[] buildingMeshes = MeshGen.GenerateBuildingMeshes(blocks, GetHeight);
+        GameObject buildingPrefab=new GameObject();
+        buildingPrefab.AddComponent<MeshFilter>();
+        buildingPrefab.AddComponent<MeshRenderer>();
+        double startTime = UnityEditor.EditorApplication.timeSinceStartup;
+        int i=0;
+        foreach(Mesh m in buildingMeshes) {
+            GameObject go=Instantiate(buildingPrefab);
+            go.transform.SetParent(buildingParent);
+            go.GetComponent<MeshFilter>().sharedMesh=m;
+            MeshRenderer renderer=go.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial=buildingMat;
+            RandColor(renderer);
+            go.name=i.ToString();
+            if (UnityEditor.EditorApplication.timeSinceStartup - startTime > 3)
+            {
+                Debug.Log($"stop at {buildingPrefab.transform.childCount}");
+                break;
+            }
+            ++i;
+        }
+        DestroyImmediate(buildingPrefab);
+
+        // =====Traffic Lights=====
+        GenerateIntersections(graph, buildingParent);
+    }
+    float GetHeight(RoadBlock blk)
+    {
+        float height=TensorField.Inst.SampleHeight(blk.vertices[0]);
+        if(height==0)
+            height=Random.Range(buildingHeightMin, buildingHeightMax);
+        return height;
+    }
+    void RandColor(MeshRenderer renderer)
+    {
+        MaterialPropertyBlock block=new MaterialPropertyBlock();
+        Color randColor=buildingColors[Random.Range(0, buildingColors.Length)];
+        block.SetColor("_Color", randColor);
+        renderer.SetPropertyBlock(block);
+    }
+    #region Generate Intersection
+    List<RoadNode> GetValidIntersections(RoadGraph graph) {
+        List<RoadNode> result=new List<RoadNode>();
+        foreach(var kv in graph.nodes)
+        {
+            RoadNode node=kv.Value;
+            if(node.neighbors.Count==3||node.neighbors.Count==4)
+                result.Add(node);
+        }
+        return result;
+    }
+    Intersection[] GenerateIntersections(RoadGraph graph, Transform parent) {
+        List<RoadNode> validNodes=GetValidIntersections(graph);
+        Intersection[] result=new Intersection[validNodes.Count];
+        int count=0;
+        foreach(RoadNode node in validNodes) {
+            result[count]=GenerateIntersection(node, parent);
+            ++count;
+        }
+        return result;
+    }
+    Intersection GenerateIntersection(RoadNode node, Transform parent) {
+        Vector2 center=node.worldPos;
+        List<Vector2> dirs=new List<Vector2>(4);
+        foreach(RoadNode n in node.neighbors) {
+            Vector2 dir=(n.worldPos-center).normalized;
+            dirs.Add(dir);
+        }
+        Intersection intersection=Instantiate(intersectionPrefab.gameObject, parent).GetComponent<Intersection>();
+        intersection.Setup(dirs);
+        intersection.transform.position=GlobalUtils.FromXZ(center);
+        return null;
+    }
+    #endregion
+}
