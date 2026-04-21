@@ -1,6 +1,4 @@
 using System.Collections.Generic;
-using System.Text;
-using Unity.VisualScripting;
 using UnityEngine;
 
 public class CityGen : Singleton<CityGen>
@@ -39,22 +37,21 @@ public class CityGen : Singleton<CityGen>
         GameObject buildingPrefab=new GameObject();
         buildingPrefab.AddComponent<MeshFilter>();
         buildingPrefab.AddComponent<MeshRenderer>();
+        buildingPrefab.AddComponent<Building>();
         double startTime = UnityEditor.EditorApplication.timeSinceStartup;
-        int i=0;
-        foreach(Mesh m in buildingMeshes) {
-            GameObject go=Instantiate(buildingPrefab);
-            go.transform.SetParent(buildingParent);
-            go.GetComponent<MeshFilter>().sharedMesh=m;
-            MeshRenderer renderer=go.GetComponent<MeshRenderer>();
-            renderer.sharedMaterial=buildingMat;
-            RandColor(renderer);
-            go.name=i.ToString();
+        for(int i=buildingMeshes.Length-1;i>=0;--i){
+            Building building=Instantiate(buildingPrefab).GetComponent<Building>();
+            building.InitVariables();
+            building.transform.SetParent(buildingParent);
+            building.meshFilter.sharedMesh=buildingMeshes[i];
+            building.meshRenderer.sharedMaterial=buildingMat;
+            building.SetColor(RandColor());
+            building.gameObject.name=i.ToString();
             if (UnityEditor.EditorApplication.timeSinceStartup - startTime > 3)
             {
                 Debug.Log($"stop at {buildingPrefab.transform.childCount}");
                 break;
             }
-            ++i;
         }
         DestroyImmediate(buildingPrefab);
 
@@ -68,12 +65,9 @@ public class CityGen : Singleton<CityGen>
             height=Random.Range(buildingHeightMin, buildingHeightMax);
         return height;
     }
-    void RandColor(MeshRenderer renderer)
+    Color RandColor()
     {
-        MaterialPropertyBlock block=new MaterialPropertyBlock();
-        Color randColor=buildingColors[Random.Range(0, buildingColors.Length)];
-        block.SetColor("_Color", randColor);
-        renderer.SetPropertyBlock(block);
+        return buildingColors[Random.Range(0, buildingColors.Length)];
     }
     #region Generate Intersection
     List<RoadNode> GetValidIntersections(RoadGraph graph) {

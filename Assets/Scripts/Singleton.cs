@@ -10,7 +10,7 @@ public class Singleton<T>:MonoBehaviour where T : MonoBehaviour
             return inst;
         }
     }
-    public virtual void Awake() {
+    protected virtual void Awake() {
         inst=this as T;
     }
 }
