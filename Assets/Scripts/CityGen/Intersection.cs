@@ -16,6 +16,22 @@ public class Intersection : MonoBehaviour
         else if(dirs.Count==4)
             Setup4(dirs);
     }
+    public void UpdatePosition(Vector3 worldPos) {
+        transform.position=worldPos;
+        foreach(Transform t in trafficLights)
+            UpdatePositionRecursive(t);
+        UpdatePositionRecursive(trafficLightsFor3);
+    }
+    void UpdatePositionRecursive(Transform t)
+    {
+        if(t==null) return;
+        Vector3 worldPos=t.transform.position;
+        worldPos.y=Terrain.Inst.SampleHeight(worldPos);
+        t.position=worldPos;
+        foreach(Transform c in t) {
+            UpdatePositionRecursive(c);
+        }
+    }
     void Setup3(List<Vector2> dirs)
     {
         DestroyImmediate(trafficLights[2].gameObject);

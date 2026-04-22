@@ -17,7 +17,7 @@ public static class MeshGen
         return meshes.ToArray();
     }
 
-    public static Mesh BuildMesh(Vector2[] verts2D, float height)
+    static Mesh BuildMesh(Vector2[] verts2D, float height)
     {
         Mesh mesh = new Mesh();
 

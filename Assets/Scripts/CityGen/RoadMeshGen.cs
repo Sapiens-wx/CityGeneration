@@ -5,50 +5,38 @@ public static class RoadMeshGen
 {
     public static void BuildLineRenderers(RoadGraph graph, float roadWidth, Transform roadsRoot, Material mat)
     {
-        // 已访问的边（无向边，用 tuple 存）
         var visitedEdges = new HashSet<(RoadNode, RoadNode)>();
 
         foreach (var kv in graph.nodes)
         {
             var start = kv.Value;
-
-            // 只从“端点 or 分叉点”开始（degree != 2）
-            if (start.neighbors.Count == 2)
-                continue;
+            if (start.neighbors.Count == 2) continue;
 
             foreach (var next in start.neighbors)
             {
-                if (IsVisited(visitedEdges, start, next))
-                    continue;
+                if (IsVisited(visitedEdges, start, next)) continue;
 
                 var path = new List<Vector3>();
-                path.Add(RandY(start.worldPos));
+                var p0 = GetYPos(start.worldPos);
+                path.Add(p0);
 
                 RoadNode prev = start;
                 RoadNode curr = next;
 
-                // 走一条 chain
                 while (true)
                 {
                     MarkVisited(visitedEdges, prev, curr);
-                    path.Add(RandY(curr.worldPos));
+                    var p1 = GetYPos(curr.worldPos);
+                    AddSegment(path, p0, p1);
+                    p0 = p1;
 
-                    if (curr.neighbors.Count != 2)
-                        break;
+                    if (curr.neighbors.Count != 2) break;
 
-                    // 找到“不是 prev 的那个邻居”
                     RoadNode nextNode = null;
                     foreach (var nb in curr.neighbors)
-                    {
-                        if (nb != prev)
-                        {
-                            nextNode = nb;
-                            break;
-                        }
-                    }
+                        if (nb != prev) { nextNode = nb; break; }
 
-                    if (nextNode == null || IsVisited(visitedEdges, curr, nextNode))
-                        break;
+                    if (nextNode == null || IsVisited(visitedEdges, curr, nextNode)) break;
 
                     prev = curr;
                     curr = nextNode;
@@ -58,18 +46,17 @@ public static class RoadMeshGen
             }
         }
 
-        // 处理纯环（所有点 degree == 2 的情况）
         foreach (var kv in graph.nodes)
         {
             var start = kv.Value;
 
             foreach (var next in start.neighbors)
             {
-                if (IsVisited(visitedEdges, start, next))
-                    continue;
+                if (IsVisited(visitedEdges, start, next)) continue;
 
                 var path = new List<Vector3>();
-                path.Add(RandY(start.worldPos));
+                var p0 = GetYPos(start.worldPos);
+                path.Add(p0);
 
                 RoadNode prev = start;
                 RoadNode curr = next;
@@ -77,28 +64,37 @@ public static class RoadMeshGen
                 while (true)
                 {
                     MarkVisited(visitedEdges, prev, curr);
-                    path.Add(RandY(curr.worldPos));
+                    var p1 = GetYPos(curr.worldPos);
+                    AddSegment(path, p0, p1);
+                    p0 = p1;
 
-                    // 找下一个
                     RoadNode nextNode = null;
                     foreach (var nb in curr.neighbors)
-                    {
-                        if (nb != prev)
-                        {
-                            nextNode = nb;
-                            break;
-                        }
-                    }
+                        if (nb != prev) { nextNode = nb; break; }
 
-                    if (nextNode == null || nextNode == start)
-                        break;
+                    if (nextNode == null || nextNode == start) break;
 
                     prev = curr;
                     curr = nextNode;
                 }
 
-                CreateLine(path, roadWidth, mat, roadsRoot, loop: true);
+                CreateLine(path, roadWidth, mat, roadsRoot, true);
             }
+        }
+    }
+
+    static void AddSegment(List<Vector3> path, Vector3 a, Vector3 b)
+    {
+        float dist=Vector3.Distance(a,b);
+        int steps = Mathf.Max(1, Mathf.CeilToInt(dist / CityGen.Inst.roadVertexDist));
+        float inv = 1f / steps;
+        for (int i = 1; i <= steps; i++)
+        {
+            Vector3 lerped=Vector3.LerpUnclamped(a, b, i * inv);
+            float yPos=Terrain.Inst.SampleHeight(lerped);
+            lerped.y=yPos+CityGen.Inst.roadHeightOffset;
+            if(Mathf.Abs(lerped.y - path[^1].y)>=CityGen.Inst.roadHeightMaxDiff || i==steps)
+                path.Add(lerped);
         }
     }
 
@@ -136,8 +132,8 @@ public static class RoadMeshGen
         // 可选：更好看一点
         lr.numCornerVertices = 2;
     }
-    static Vector3 RandY(Vector2 v2)
+    static Vector3 GetYPos(Vector2 v2)
     {
-        return new Vector3(v2.x, Random.Range(0, 0.01f), v2.y);
+        return new Vector3(v2.x, Terrain.Inst.SampleHeight(v2)+CityGen.Inst.roadHeightOffset, v2.y);
     }
 }

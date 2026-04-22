@@ -6,6 +6,8 @@ public class CityGen : Singleton<CityGen>
     // default value
     public float buildingHeightMin, buildingHeightMax;
     public float roadMargin;
+    public float roadVertexDist;
+    public float roadHeightMaxDiff, roadHeightOffset;
     public Material buildingMat, roadMat;
     public Color[] buildingColors;
     // prefabs
@@ -40,11 +42,13 @@ public class CityGen : Singleton<CityGen>
         buildingPrefab.AddComponent<Building>();
         double startTime = UnityEditor.EditorApplication.timeSinceStartup;
         for(int i=buildingMeshes.Length-1;i>=0;--i){
+            float buildingYPos=Terrain.Inst.SampleHeight(buildingMeshes[i].bounds.center);
             Building building=Instantiate(buildingPrefab).GetComponent<Building>();
             building.InitVariables();
             building.transform.SetParent(buildingParent);
             building.meshFilter.sharedMesh=buildingMeshes[i];
             building.meshRenderer.sharedMaterial=buildingMat;
+            building.transform.position=new Vector3(0,buildingYPos,0);
             building.SetColor(RandColor());
             building.gameObject.name=i.ToString();
             if (UnityEditor.EditorApplication.timeSinceStartup - startTime > 3)
@@ -57,6 +61,9 @@ public class CityGen : Singleton<CityGen>
 
         // =====Traffic Lights=====
         GenerateIntersections(graph, buildingParent);
+
+        // =====Terrain=====
+        Terrain.Inst.GeneratePlane();
     }
     float GetHeight(RoadBlock blk)
     {
@@ -99,7 +106,7 @@ public class CityGen : Singleton<CityGen>
         }
         Intersection intersection=Instantiate(intersectionPrefab.gameObject, parent).GetComponent<Intersection>();
         intersection.Setup(dirs);
-        intersection.transform.position=GlobalUtils.FromXZ(center);
+        intersection.UpdatePosition(GlobalUtils.FromXZ(node.worldPos));
         return null;
     }
     #endregion
