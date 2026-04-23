@@ -5,6 +5,7 @@ public class BuildingGen : Singleton<BuildingGen>
 {
     public float blockMinSize;
     public float errorAreaThreshold;
+    public int blockNumCutsMin, blockNumCutsMax;
     List<RoadBlock> blocks;
     public void SetBlocks(List<RoadBlock> roadBlocks)
     {
@@ -13,12 +14,16 @@ public class BuildingGen : Singleton<BuildingGen>
     [ContextMenu("generate blocks")]
     public void GenerateBlocks() {
         RoadGraph graph = RoadGen.Inst.GenerateRoadsMain();
-        // real blocks
+
+        // blocks
         blocks=BlockBuilder.GetBlocks(graph);
-        // subdivided blocks (each block represents a building)
+        BlockUtils.Shrink(blocks, RoadGen.Inst.roadWidth*.5f);
+        // subdived blocks
         blocks = BlockUtils.SubdivideBlocks(blocks, blockMinSize);
-        BlockUtils.Shrink(blocks, RoadGen.Inst.roadWidth);
+        BlockUtils.Shrink(blocks, RoadGen.Inst.roadWidth*CityGen.Inst.roadMargin);
+        BlockBuilder.RepairBlocks(blocks);
     }
+    public List<RoadBlock> GetBlocks()=>blocks;
     void OnDrawGizmosSelected() {
         if(blocks==null) return;
         Gizmos.color=Color.red;

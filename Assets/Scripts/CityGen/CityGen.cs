@@ -13,6 +13,13 @@ public class CityGen : Singleton<CityGen>
     // prefabs
     [Header("Prefabs")]
     public Intersection intersectionPrefab;
+
+    [HideInInspector][System.NonSerialized] public RoadGraph graph;
+    protected override void Awake()
+    {
+        base.Awake();
+        GenerateCity();
+    }
     [ContextMenu("GenerateCity")]
     public void GenerateCity()
     {
@@ -20,15 +27,10 @@ public class CityGen : Singleton<CityGen>
         if (oldP)
             DestroyImmediate(oldP);
         // ===Road===
-        RoadGraph graph = RoadGen.Inst.GenerateRoadsMain();
+        graph = RoadGen.Inst.GenerateRoadsMain();
         // ===Building===
-        // real blocks
-        List<RoadBlock> blocks=BlockBuilder.GetBlocks(graph);
-        // subdivided blocks (each block represents a building)
-        blocks = BlockUtils.SubdivideBlocks(blocks, BuildingGen.Inst.blockMinSize);
-        BlockUtils.Shrink(blocks, RoadGen.Inst.roadWidth*roadMargin);
-        BlockBuilder.RepairBlocks(blocks);
-        BuildingGen.Inst.SetBlocks(blocks);
+        BuildingGen.Inst.GenerateBlocks();
+        List<RoadBlock> blocks=BuildingGen.Inst.GetBlocks();
 
         Transform buildingParent=new GameObject("buildings").transform;
         // road

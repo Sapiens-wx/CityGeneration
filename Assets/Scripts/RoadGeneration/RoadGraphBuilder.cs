@@ -230,6 +230,71 @@ public class RoadNode
 public class RoadGraph
 {
     public Dictionary<RoadGridKey, RoadNode> nodes = new Dictionary<RoadGridKey, RoadNode>();
+    public RoadNode GetRoadNode(Vector2 worldPos)
+    {
+        RoadNode best = null;
+        float bestDist = float.MaxValue;
+
+        foreach (var n in nodes.Values)
+        {
+            float d = (n.worldPos - worldPos).sqrMagnitude;
+            if (d < bestDist)
+            {
+                bestDist = d;
+                best = n;
+            }
+        }
+        return best;
+    }
+
+    public List<RoadNode> FindPath(RoadNode start, RoadNode goal)
+    {
+        var open = new PriorityQueue<RoadNode>();
+        var cameFrom = new Dictionary<RoadNode, RoadNode>();
+        var gScore = new Dictionary<RoadNode, float>();
+
+        float Heuristic(RoadNode a) => (a.worldPos - goal.worldPos).sqrMagnitude;
+        float Cost(RoadNode a, RoadNode b) => (a.worldPos - b.worldPos).sqrMagnitude;
+
+        gScore[start] = 0;
+        open.Enqueue(start, Heuristic(start));
+
+        var closed = new HashSet<RoadNode>();
+
+        while (open.Count > 0)
+        {
+            var current = open.Dequeue();
+            if (current == goal) break;
+            if (!closed.Add(current)) continue;
+
+            foreach (var nb in current.neighbors)
+            {
+                float tentativeG = gScore[current] + Cost(current, nb);
+
+                if (!gScore.TryGetValue(nb, out float oldG) || tentativeG < oldG)
+                {
+                    gScore[nb] = tentativeG;
+                    cameFrom[nb] = current;
+                    open.Enqueue(nb, tentativeG + Heuristic(nb));
+                }
+            }
+        }
+
+        if (!cameFrom.ContainsKey(goal) && start != goal) return new List<RoadNode>();
+
+        var path = new List<RoadNode>();
+        var cur = goal;
+
+        path.Add(cur);
+        while (cameFrom.TryGetValue(cur, out var prev))
+        {
+            cur = prev;
+            path.Add(cur);
+        }
+
+        path.Reverse();
+        return path;
+    }
 }
 
 public struct RoadGridKey : IEquatable<RoadGridKey>

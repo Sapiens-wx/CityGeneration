@@ -8,20 +8,20 @@ public class CarCtrl : Singleton<CarCtrl>
     public float maxSteerAngle;
     public float steerSpd;
     public WheelCollider[] frontWheels;
+    public Rigidbody rb;
 
-    Rigidbody rb;
-
-    InputSystem_Actions input;
+    public InputSystem_Actions input;
     float maxSpdSqrd;
-    protected override void Awake() {
-        base.Awake();
-        rb=GetComponent<Rigidbody>();
-    }
     void Start()
     {
         input=new InputSystem_Actions();
         input.Enable();
+        input.Player.ToggleMap.performed+=ctx=>Map.Inst.SwitchZoomAmount();
         maxSpdSqrd=maxSpd*maxSpd;
+    }
+    void OnDrawGizmosSelected()
+    {
+        Gizmos.DrawWireSphere(rb.centerOfMass+transform.position, 1f);
     }
     float steer;
     void FixedUpdate() {
@@ -33,8 +33,6 @@ public class CarCtrl : Singleton<CarCtrl>
         float spdSqrd=Vector3.Dot(v,v);
         if (spdSqrd > maxSpdSqrd)
         {
-            float t=Mathf.Clamp01((spdSqrd-maxSpdSqrd)/5);
-            throttle=Mathf.Lerp(throttle, 0, t);
         }
         // steer
         steer=Mathf.Lerp(steer, input.Player.Steer.ReadValue<float>()*maxSteerAngle, steerSpd);

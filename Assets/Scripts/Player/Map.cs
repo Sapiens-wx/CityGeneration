@@ -2,14 +2,15 @@ using UnityEngine;
 
 public class Map : Singleton<Map>
 {
-    public float zoomAmount;
+    public float[] zoomAmounts;
     public RectTransform map;
     public Camera mapCam;
+
+    float zoomAmount;
+    int zoomAmountIdx=-1;
     void Start()
     {
-        mapCam.Render();
-        mapCam.targetTexture=null;
-        mapCam.gameObject.SetActive(false);
+        SwitchZoomAmount();
     }
     Vector2 World2MapPos(Vector3 worldPos) {
         float width=mapCam.orthographicSize;
@@ -27,5 +28,13 @@ public class Map : Singleton<Map>
         // direction
         float dir=Vector3.SignedAngle(mapCam.transform.up, CarCtrl.Inst.transform.forward, Vector3.up);
         map.parent.transform.eulerAngles=new Vector3(0,0,dir);
+    }
+    Coroutine interpolateCoro;
+    public void SwitchZoomAmount()
+    {
+        zoomAmountIdx=(zoomAmountIdx+1)%zoomAmounts.Length;
+        if(interpolateCoro!=null)
+            StopCoroutine(interpolateCoro);
+        interpolateCoro=StartCoroutine(GlobalUtils.Interpolate(zoomAmount, zoomAmounts[zoomAmountIdx], .5f, t=>zoomAmount=t, ()=>interpolateCoro=null));
     }
 }

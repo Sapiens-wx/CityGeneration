@@ -1,13 +1,25 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
 public static class GlobalUtils
 {
+    public static IEnumerator Interpolate(float from, float to, float duration, System.Action<float> cb, System.Action onComplete)
+    {
+        float startTime=Time.time;
+        float toTime=startTime+duration;
+        while (Time.time <= toTime) {
+            float t=(Time.time-startTime)/duration;
+            cb(Mathf.Lerp(from, to, t));
+            yield return 0;
+        }
+        onComplete?.Invoke();
+    }
     public static Vector2 ToXZ(Vector3 v) {
         return new Vector2(v.x, v.z);
     }
-    public static Vector3 FromXZ(Vector2 v) {
-        return new Vector3(v.x, 0, v.y);
+    public static Vector3 FromXZ(Vector2 v, float y=0f) {
+        return new Vector3(v.x, y, v.y);
     }
     public static bool IsInBounds(Bounds bounds, Vector2 point)
     {

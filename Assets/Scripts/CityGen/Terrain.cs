@@ -7,6 +7,7 @@ public class Terrain : Singleton<Terrain>
     public float noiseAmpDamp = 0.5f;
     public int noiseIteration = 4;
     public int meshVertices = 128;
+    public int lowPolyMeshVertices = 32;
     public Material mat;
 
     public float SampleHeight(Vector3 worldPos) {
@@ -24,11 +25,10 @@ public class Terrain : Singleton<Terrain>
         return h;
     }
 
-    [ContextMenu("GenerateTerrain")]
-    public GameObject GeneratePlane()
+    Mesh GenerateMesh(int numVertices)
     {
         var bounds = RoadGen.Inst.bounds;
-        int n = meshVertices;
+        int n = numVertices;
         int vc = n * n;
         int tc = (n - 1) * (n - 1) * 6;
 
@@ -77,11 +77,20 @@ public class Terrain : Singleton<Terrain>
         mesh.uv = uvs;
         mesh.triangles = tris;
         mesh.RecalculateNormals();
+        return mesh;
+    }
+
+    [ContextMenu("GenerateTerrain")]
+    public GameObject GeneratePlane()
+    {
         GameObject oldTerrain=GameObject.Find("terrain");
         if(oldTerrain) DestroyImmediate(oldTerrain);
+        Mesh mesh=GenerateMesh(meshVertices);
+        Mesh lowPolyMesh=GenerateMesh(lowPolyMeshVertices);
         GameObject go=new GameObject("terrain");
         go.AddComponent<MeshFilter>().sharedMesh=mesh;
         go.AddComponent<MeshRenderer>().sharedMaterial=mat;
+        go.AddComponent<MeshCollider>().sharedMesh=lowPolyMesh;
         return go;
     }
 }

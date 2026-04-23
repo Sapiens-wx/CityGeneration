@@ -121,7 +121,7 @@ public static class BlockUtils
     public static List<RoadBlock> SubdivideBlocks(List<RoadBlock> blocks, float sizeThreshold) {
         List<RoadBlock> result=new List<RoadBlock>();
         foreach(RoadBlock blk in blocks) {
-            int numCuts=Random.Range(1,4);
+            int numCuts=Random.Range(BuildingGen.Inst.blockNumCutsMin,BuildingGen.Inst.blockNumCutsMax);
             result.AddRange(SubdivideBlock(blk, numCuts, sizeThreshold));
         }
         return result;
